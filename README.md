@@ -21,7 +21,7 @@ The Unity SDK is a thin layer over the native Joryio [iOS](https://github.com/jo
 ## Requirements
 
 - Unity 2022.3 LTS or newer (Unity 2021.3 and 2022.1 build Android with JDK 8 and cannot compile against the native Android SDK, which is Java 11 bytecode)
-- iOS 14.0+ and Android 6.0 (API level 23)+
+- iOS 14.0+ and Android 6.0 (API level 23)+. Xcode 27 builds only for iOS 15.0 and later: with it, set **Player Settings → Other Settings → Target minimum iOS Version** to 15.0
 - Android: Target API Level 34 or higher (Player Settings). The native SDK's AndroidX libraries require compileSdk 34, and Unity's Android build fails below it
 - Android: [External Dependency Manager for Unity](https://github.com/googlesamples/unity-jar-resolver) (EDM4U). iOS does not use it
 - iOS: Xcode 15 or newer, with network access to `github.com` the first time the exported project builds (Xcode downloads the native SDK as a Swift package)

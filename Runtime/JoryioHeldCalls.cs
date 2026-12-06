@@ -463,8 +463,13 @@ namespace Joryio.Runtime
                 Native.Initialize(sdkKey, apiHost, configJson);
                 _initialized = true;
                 RememberConfiguredConsent(config);
-                // OnPlacementsUpdated subscribed before Initialize (D444).
-                if (HasPlacementsHandlers) Call(nameof(OnPlacementsUpdated), () => Native.EnablePlacementsUpdates());
+                // OnPlacementsUpdated subscribed before Initialize (D444), with
+                // its canPlayGames told to the native SDK first (BACKLOG D586).
+                if (HasPlacementsHandlers)
+                {
+                    DeclarePlacementCapabilities(force: true);
+                    Call(nameof(OnPlacementsUpdated), () => Native.EnablePlacementsUpdates());
+                }
                 // OnCardsUpdated subscribed before Initialize (D444 Phase 3).
                 if (HasCardsHandlers) Call(nameof(OnCardsUpdated), () => Native.EnableCardsUpdates());
                 // SetLinkHandler called before Initialize.
@@ -639,7 +644,7 @@ namespace Joryio.Runtime
         {
             nameof(Track), nameof(TrackScreen), nameof(SetAttributes), nameof(SetAttribute),
             nameof(IncrementAttribute), nameof(UnsetAttribute), nameof(AddAlias), nameof(IdentifyFromLink), nameof(Flush),
-            nameof(TrackInAppImpression), nameof(SubmitInAppForm), nameof(SyncInAppCampaigns),
+            nameof(TrackInAppImpression), nameof(SubmitInAppForm), nameof(PlayInAppGame), nameof(SyncInAppCampaigns),
             nameof(EvaluateInAppCampaigns), nameof(ResetDisplayedCampaigns), nameof(UpdateBadgeCount),
             nameof(ClearBadge), nameof(ReportPushDelivered), nameof(TrackPushClick),
         };

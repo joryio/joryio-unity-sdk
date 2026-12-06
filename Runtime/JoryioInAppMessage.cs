@@ -71,6 +71,15 @@ namespace Joryio.Runtime
         /// message.
         /// </summary>
         public float? MaxWidth { get; }
+        /// <summary>
+        /// HTML only: the server marked this message as holding custom code
+        /// (author scripts, on* handlers, javascript: links, frames outside
+        /// the embed list). Delivered only to a handler installed with
+        /// canRunScripts: true while AllowHtmlJsInAppMessages and
+        /// AllowCustomScriptsInAppMessages are on; your web view should let its
+        /// scripts run.
+        /// </summary>
+        public bool CustomCode { get; }
 
         public bool IsNative => Kind == "native";
         public bool IsHtml => Kind == "html";
@@ -92,7 +101,8 @@ namespace Joryio.Runtime
             JoryioInAppStyle style,
             string html,
             string css,
-            float? maxWidth)
+            float? maxWidth,
+            bool customCode = false)
         {
             Id = id;
             Name = name;
@@ -108,6 +118,7 @@ namespace Joryio.Runtime
             Html = html;
             Css = css;
             MaxWidth = maxWidth;
+            CustomCode = customCode;
         }
 
         /// <summary>

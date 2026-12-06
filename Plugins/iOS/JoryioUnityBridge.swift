@@ -120,7 +120,8 @@ public func joryio_initialize(
         // drawn natively before the handler was set.
         inApp: InAppConfig(
             allowHtmlJsInAppMessages: raw["allowHtmlJsInAppMessages"] as? Bool ?? false,
-            holdInAppMessagesForHandler: raw["holdInAppMessagesForHandler"] as? Bool ?? false
+            holdInAppMessagesForHandler: raw["holdInAppMessagesForHandler"] as? Bool ?? false,
+            allowCustomScriptsInAppMessages: raw["allowCustomScriptsInAppMessages"] as? Bool ?? false
         ),
         maxRetries: raw["maxRetries"] as? Int ?? ConfigDefaults.maxRetries,
         retryBackoffMs: raw["retryBackoffMs"] as? Double ?? ConfigDefaults.retryBackoffMs,
@@ -328,6 +329,9 @@ public func joryio_enable_in_app_callback(_ capabilitiesJson: UnsafePointer<CCha
             payload["kind"] = "html"
             payload["html"] = html
             payload["css"] = css
+            // The server marked it as holding custom code (served only to a
+            // game that declared content.script).
+            if campaign.customCode { payload["customCode"] = true }
             // The resolved width cap (modal / slideup only); the game draws
             // the message, so it needs the number.
             if let maxWidth = campaign.maxWidth { payload["maxWidth"] = maxWidth }
@@ -427,6 +431,39 @@ public func joryio_submit_in_app_form(
         if let reason = r.reason { body["reason"] = reason }
         reply(requestId, jsonString(body))
     }
+}
+
+/// A game block inside an HTML in-app message the game rendered itself
+/// (BACKLOG D586). Answers through the request id with the native
+/// InAppGamePlayResponse as JSON - ok:false with a reason on any failure.
+@_cdecl("joryio_play_in_app_game")
+public func joryio_play_in_app_game(
+    _ campaignId: UnsafePointer<CChar>?,
+    _ gameId: UnsafePointer<CChar>?,
+    _ playId: UnsafePointer<CChar>?,
+    _ requestId: Int32
+) {
+    let id = str(campaignId)
+    let game = str(gameId)
+    let play = str(playId)
+    Task {
+        let r = await Joryio.shared.playInAppGame(campaignId: id, gameId: game, playId: play)
+        reply(requestId, gameResultJson(r))
+    }
+}
+
+/// A game play's answer as the JSON C# reads (InAppGamePlayResponse).
+private func gameResultJson(_ r: InAppGamePlayResponse) -> String {
+    var body: [String: Any] = ["ok": r.ok]
+    if let v = r.playId { body["playId"] = v }
+    if let v = r.prizeId { body["prizeId"] = v }
+    if let v = r.segment { body["segment"] = v }
+    if let v = r.win { body["win"] = v }
+    if let v = r.code { body["code"] = v }
+    if let v = r.alreadyPlayed { body["alreadyPlayed"] = v }
+    if let v = r.reason { body["reason"] = v }
+    if let v = r.message { body["message"] = v }
+    return jsonString(body)
 }
 
 /// Re-run targeting against the campaigns already synced. The SDK ignores it
@@ -936,6 +973,38 @@ public func joryio_mark_placement(_ placementKey: UnsafePointer<CChar>?, _ itemI
     case "dismissed": item.markDismissed()
     default: break
     }
+}
+
+/// A game block in a placement item the game draws itself (BACKLOG D586): the native item's
+/// playGame (its delivery token). Answers through the request id with the
+/// InAppGamePlayResponse JSON; an item the bridge never handed out answers unavailable.
+@_cdecl("joryio_play_placement_game")
+public func joryio_play_placement_game(
+    _ placementKey: UnsafePointer<CChar>?,
+    _ itemId: UnsafePointer<CChar>?,
+    _ gameId: UnsafePointer<CChar>?,
+    _ playId: UnsafePointer<CChar>?,
+    _ requestId: Int32
+) {
+    let key = str(placementKey), id = str(itemId), game = str(gameId), play = str(playId)
+    placementsLock.lock()
+    let item = lastPlacements[key]?.items.first(where: { $0.id == id })
+    placementsLock.unlock()
+    guard let item else {
+        reply(requestId, jsonString(["ok": false, "reason": "unavailable"]))
+        return
+    }
+    Task {
+        let r = await item.playGame(gameId: game, playId: play)
+        reply(requestId, gameResultJson(r))
+    }
+}
+
+/// What the game's placement renderer can draw (BACKLOG D586): a JSON array; empty = not declared.
+@_cdecl("joryio_set_placement_capabilities")
+public func joryio_set_placement_capabilities(_ capabilitiesJson: UnsafePointer<CChar>?) {
+    let declared = parseJsonArray(str(capabilitiesJson)).filter { !$0.isEmpty }
+    Joryio.shared.setPlacementCapabilities(declared.isEmpty ? nil : declared)
 }
 
 // MARK: - Content cards (D444 Phase 3)

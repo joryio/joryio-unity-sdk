@@ -88,6 +88,8 @@ namespace Joryio.Runtime.Platform
         public void EnablePlacementsUpdates() => WarnOnce();
         public void DisablePlacementsUpdates() => WarnOnce();
         public void MarkPlacement(string placementKey, string itemId, string action, string elementId) => WarnOnce();
+        public void PlayPlacementGame(string placementKey, string itemId, string gameId, string playId, int requestId) { WarnOnce(); JoryioCallbackReceiver.Resolve(requestId, "{\"ok\":false,\"reason\":\"unavailable\",\"message\":\"Editor stub\"}"); }
+        public void SetPlacementCapabilities(string capabilitiesJson) => WarnOnce();
         public void GetCards(string cursor, int requestId) { WarnOnce(); JoryioCallbackReceiver.Resolve(requestId, "{\"cards\":[],\"unreadCount\":0,\"nextCursor\":null,\"stateScope\":\"server\"}"); }
         public int GetUnreadCardCount() { WarnOnce(); return 0; }
         public void MarkCard(string cardId, string action) => WarnOnce();
@@ -99,6 +101,7 @@ namespace Joryio.Runtime.Platform
         public void DisableLinkHandler() { }
         public void CompleteLink(string linkId, bool handled) { }
         public void SubmitInAppForm(string campaignId, string valuesJson, int requestId) { WarnOnce(); JoryioCallbackReceiver.Resolve(requestId, "{\"ok\":false,\"message\":\"Editor stub\"}"); }
+        public void PlayInAppGame(string campaignId, string gameId, string playId, int requestId) { WarnOnce(); JoryioCallbackReceiver.Resolve(requestId, "{\"ok\":false,\"reason\":\"unavailable\",\"message\":\"Editor stub\"}"); }
         public void Ecommerce(string method, string payloadJson) => WarnOnce();
     }
 }

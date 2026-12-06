@@ -94,6 +94,21 @@ namespace Joryio.Runtime
         public bool AllowHtmlJsInAppMessages { get; set; }
 
         /// <summary>
+        /// Let author scripts run in HTML in-app messages the NATIVE SDK draws.
+        /// Off by default, and effective only together with
+        /// AllowHtmlJsInAppMessages. A message the server marked as holding
+        /// custom code is served only when this is on AND the workspace setting
+        /// "Allow custom code in in-app messages" is on: its scripts then run,
+        /// it may use the network and embed frames from any https origin, and
+        /// the bridge keeps working. The native SDK then reports
+        /// "content.script". Also required for messages your
+        /// SetInAppMessageHandler renders: declare canRunScripts there AND keep
+        /// this (and AllowHtmlJsInAppMessages) on - canRunScripts alone never
+        /// reports it.
+        /// </summary>
+        public bool AllowCustomScriptsInAppMessages { get; set; }
+
+        /// <summary>
         /// Your game draws in-app messages itself with
         /// JoryioSDK.SetInAppMessageHandler, which can only be called after
         /// Initialize. Turn this on and the native SDK draws nothing until it
@@ -194,6 +209,7 @@ namespace Joryio.Runtime
                 { "maxRetries", MaxRetries },
                 { "retryBackoffMs", RetryBackoffMs },
                 { "allowHtmlJsInAppMessages", AllowHtmlJsInAppMessages },
+                { "allowCustomScriptsInAppMessages", AllowCustomScriptsInAppMessages },
                 { "holdInAppMessagesForHandler", HoldInAppMessagesForHandler },
                 { "forwardUniversalLinks", ForwardUniversalLinks },
                 { "enableSdkAuthentication", EnableSdkAuthentication },

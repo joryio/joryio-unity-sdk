@@ -32,7 +32,7 @@ namespace Joryio.Runtime
         /// Android SDK once logged a hardcoded "v1.0.0" while it was on 1.1.0 -
         /// a second copy is how that happens.
         /// </summary>
-        public const string SdkVersion = "1.4.0-beta.16";
+        public const string SdkVersion = "1.5.0-beta.1";
 
         /// <summary>
         /// How long (ms) an in-app message must have been on screen before it
@@ -92,6 +92,9 @@ namespace Joryio.Runtime
         {
             _native = native;
             _initialized = initialized;
+            _placementsCanPlayGames = false;
+            _placementsCanRunScripts = false;
+            _placementsGamesDeclared = null;
             _optOutBeforeInit = null;
             _consentBeforeInit = null;
             _lastConsent = null;
@@ -1200,9 +1203,31 @@ namespace Joryio.Runtime
         /// cannot draw sends campaigns to players who will never see them;
         /// omitting HTML you CAN draw withholds campaigns you could have shown.
         /// </param>
+        /// <param name="canPlayGames">
+        /// Whether your HTML renderer plays game blocks through PlayInAppGame
+        /// (reported as "content.game", only together with HTML). The server
+        /// serves a message with a game block only to devices that report it.
+        /// </param>
+        /// <param name="canPlayEmbeds">
+        /// Whether your HTML renderer lets the embed allow-list play (YouTube,
+        /// Vimeo, Wistia, Loom, Spotify and Google Maps frames). Reported as
+        /// "content.embed", only together with HTML.
+        /// </param>
+        /// <param name="canRunScripts">
+        /// Whether your HTML renderer runs author scripts. Reported as
+        /// "content.script", only together with HTML, and only while
+        /// AllowHtmlJsInAppMessages and AllowCustomScriptsInAppMessages are on
+        /// (canRunScripts alone never reports it). A message the server
+        /// marked as holding custom code (JoryioInAppMessage.CustomCode) is
+        /// served only to devices that report it, while the workspace allows
+        /// custom code.
+        /// </param>
         public static void SetInAppMessageHandler(
             Action<JoryioInAppMessage> handler,
-            bool canRenderHtml = false)
+            bool canRenderHtml = false,
+            bool canPlayGames = false,
+            bool canPlayEmbeds = false,
+            bool canRunScripts = false)
         {
             if (handler == null)
             {
@@ -1218,10 +1243,22 @@ namespace Joryio.Runtime
             // Declared from the handler that is actually being installed, not
             // from a config flag describing the native SDK's own views - those
             // views stop running the moment this is set.
-            var capabilities = canRenderHtml
-                ? "[\"content.native\",\"content.html\"]"
-                : "[\"content.native\"]";
+            var capabilities = InAppHandlerCapabilities(canRenderHtml, canPlayGames, canPlayEmbeds, canRunScripts);
             Call(nameof(SetInAppMessageHandler), () => Native.EnableInAppCallback(capabilities));
+        }
+
+        /// <summary>
+        /// The capability list a host handler declares, as JSON. Games,
+        /// embeds and scripts are reported only together with HTML. Internal
+        /// for the runtime tests.
+        /// </summary>
+        internal static string InAppHandlerCapabilities(bool canRenderHtml, bool canPlayGames, bool canPlayEmbeds, bool canRunScripts)
+        {
+            if (!canRenderHtml) return "[\"content.native\"]";
+            var list = canPlayGames ? "[\"content.native\",\"content.html\",\"content.game\"" : "[\"content.native\",\"content.html\"";
+            if (canPlayEmbeds) list += ",\"content.embed\"";
+            if (canRunScripts) list += ",\"content.script\"";
+            return list + "]";
         }
 
         /// <summary>
@@ -1300,6 +1337,40 @@ namespace Joryio.Runtime
                 {
                     JoryioCallbackReceiver.Forget(requestId);
                     Debug.LogError($"[Joryio] {nameof(SubmitInAppForm)} failed: {e.Message}");
+                    settle(failed);
+                }
+            }, onDropped: () => settle(failed));
+        }
+
+        /// <summary>
+        /// Play a game block (<c>[data-jry-game]</c>) in an HTML in-app message
+        /// your game renders itself (BACKLOG D586). The SERVER draws the prize:
+        /// the native SDK posts the delivery token it was served with the
+        /// message. <paramref name="playId"/> is your id for this play (8-64 of
+        /// letters, digits, - or _, one per displayed message): a retry with
+        /// the same one answers the same prize. The callback runs on the main
+        /// thread, exactly once, and never sees an exception: a failure is
+        /// ok = false with a reason.
+        /// </summary>
+        public static void PlayInAppGame(string campaignId, string gameId, string playId, Action<InAppGamePlayResponse> onResult)
+        {
+            var settle = Once(onResult);
+            var failed = new InAppGamePlayResponse { ok = false, reason = "unavailable" };
+            if (!Ready(nameof(PlayInAppGame), campaignId, gameId, playId)) { settle(failed); return; }
+            Call(nameof(PlayInAppGame), () =>
+            {
+                var requestId = JoryioCallbackReceiver.Register(json =>
+                {
+                    InAppGamePlayResponse r;
+                    try { r = JsonUtility.FromJson<InAppGamePlayResponse>(json); }
+                    catch (Exception) { r = null; }
+                    settle(r ?? failed);
+                });
+                try { Native.PlayInAppGame(campaignId, gameId, playId, requestId); }
+                catch (Exception e)
+                {
+                    JoryioCallbackReceiver.Forget(requestId);
+                    Debug.LogError($"[Joryio] {nameof(PlayInAppGame)} failed: {e.Message}");
                     settle(failed);
                 }
             }, onDropped: () => settle(failed));

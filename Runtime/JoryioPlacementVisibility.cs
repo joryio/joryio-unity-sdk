@@ -10,7 +10,10 @@ namespace Joryio.Runtime
     /// <see cref="JoryioSDK.PLACEMENT_VIEWABLE_FRACTION"/> of the rect was on
     /// screen for <see cref="JoryioSDK.IN_APP_DISPLAY_DWELL_MS"/>, continuously,
     /// with the application focused. The same rule as PlacementView on iOS and
-    /// Android and insertPlacement on the web.
+    /// Android and insertPlacement on the web, and the same name as the helper
+    /// for an item the app draws itself on the other SDKs (D500):
+    /// JoryioPlacementVisibility on iOS, Android and React Native,
+    /// trackPlacementVisibility on the web.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class JoryioPlacementVisibility : MonoBehaviour

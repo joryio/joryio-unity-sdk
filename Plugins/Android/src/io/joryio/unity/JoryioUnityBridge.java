@@ -103,6 +103,8 @@ public final class JoryioUnityBridge {
             raw.optBoolean("enableSdkAuthentication", d.getEnableSdkAuthentication()),
             raw.has("sdkAuthenticationToken") ? raw.optString("sdkAuthenticationToken", null) : d.getSdkAuthenticationToken(),
             raw.optBoolean("allowHtmlJsInAppMessages", d.getAllowHtmlJsInAppMessages()),
+            // Author scripts in messages marked customCode (only with HTML on).
+            raw.optBoolean("allowCustomScriptsInAppMessages", d.getAllowCustomScriptsInAppMessages()),
             raw.optBoolean("optOut", d.getOptOut()),
             // Absent when the game left JoryioConfig.TrackingConsent unset:
             // then the native DEFAULT, so a denial stored by an earlier launch
@@ -232,6 +234,9 @@ public final class JoryioUnityBridge {
                     payload.put("kind", "html");
                     payload.put("html", html.getHtml());
                     payload.put("css", html.getCss());
+                    // The server marked it as holding custom code (served
+                    // only to a game that declared content.script).
+                    if (html.getCustomCode()) payload.put("customCode", true);
                     // The resolved width cap (modal / slideup only); the game
                     // draws the message, so it needs the number.
                     Integer maxWidth = campaign.getMaxWidth();
@@ -323,6 +328,18 @@ public final class JoryioUnityBridge {
      */
     public static void submitInAppForm(String campaignId, String valuesJson, final int requestId) {
         Joryio.getInstance().submitInAppForm(campaignId, toMap(valuesJson), json -> {
+            reply(requestId, json);
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
+    /**
+     * A game block inside an HTML in-app message the game rendered itself
+     * (BACKLOG D586). Answers through the request id with the native
+     * InAppGamePlayResponse JSON - ok:false with a reason on any failure.
+     */
+    public static void playInAppGame(String campaignId, String gameId, String playId, final int requestId) {
+        Joryio.getInstance().playInAppGame(campaignId, gameId, playId, json -> {
             reply(requestId, json);
             return kotlin.Unit.INSTANCE;
         });
@@ -708,6 +725,42 @@ public final class JoryioUnityBridge {
             }
             return;
         }
+    }
+
+    /**
+     * A game block in a placement item the game draws itself (BACKLOG D586):
+     * the native item's playGame (its delivery token). Answers through the
+     * request id with the InAppGamePlayResponse JSON; an item the bridge never
+     * handed out answers unavailable.
+     */
+    public static void playPlacementGame(String placementKey, String itemId, String gameId, String playId, final int requestId) {
+        io.joryio.sdk.placements.Placement placement = placementKey == null ? null : lastPlacements.get(placementKey);
+        if (placement != null) {
+            for (io.joryio.sdk.placements.PlacementItem item : placement.getItems()) {
+                if (!item.getId().equals(itemId)) continue;
+                item.playGame(gameId, playId, json -> {
+                    reply(requestId, json);
+                    return kotlin.Unit.INSTANCE;
+                });
+                return;
+            }
+        }
+        reply(requestId, "{\"ok\":false,\"reason\":\"unavailable\"}");
+    }
+
+    /** What the game's placement renderer can draw (BACKLOG D586): a JSON array; empty = not declared. */
+    public static void setPlacementCapabilities(String capabilitiesJson) {
+        java.util.List<String> declared = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(capabilitiesJson == null || capabilitiesJson.isEmpty() ? "[]" : capabilitiesJson);
+            for (int i = 0; i < arr.length(); i++) {
+                String c = arr.optString(i, "");
+                if (!c.isEmpty()) declared.add(c);
+            }
+        } catch (org.json.JSONException ignored) {
+            // malformed: not declared
+        }
+        Joryio.getInstance().setPlacementCapabilities(declared.isEmpty() ? null : declared);
     }
 
     // ── Content cards (D444 Phase 3) ──────────────────────────────────────

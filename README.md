@@ -35,7 +35,7 @@ The Unity SDK is a thin layer over the native Joryio [iOS](https://github.com/jo
 **From Git** (recommended): in the Package Manager choose **+ → Add package from git URL** and enter the URL with the release tag:
 
 ```
-https://github.com/joryio/joryio-unity-sdk.git#1.4.0
+https://github.com/joryio/joryio-unity-sdk.git#1.5.0
 ```
 
 Or add it to `Packages/manifest.json` yourself:
@@ -43,7 +43,7 @@ Or add it to `Packages/manifest.json` yourself:
 ```json
 {
   "dependencies": {
-    "com.joryio.sdk": "https://github.com/joryio/joryio-unity-sdk.git#1.4.0"
+    "com.joryio.sdk": "https://github.com/joryio/joryio-unity-sdk.git#1.5.0"
   }
 }
 ```
@@ -62,12 +62,12 @@ The package ships no prebuilt native binaries. The native SDKs are resolved by c
 
 | Platform | Resolved dependency | Through |
 |----------|--------------------|---------|
-| Android | `io.joryio:joryio-android:1.4.0` and `org.jetbrains.kotlin:kotlin-stdlib` (Maven Central), from `Editor/JoryioDependencies.xml` | EDM4U and Gradle |
-| iOS | Swift package `https://github.com/joryio/joryio-ios-sdk` at exactly 1.4.0, product `Joryio`, linked into `UnityFramework` | the package's iOS post-build step, then Xcode |
+| Android | `io.joryio:joryio-android:1.5.0` and `org.jetbrains.kotlin:kotlin-stdlib` (Maven Central), from `Editor/JoryioDependencies.xml` | EDM4U and Gradle |
+| iOS | Swift package `https://github.com/joryio/joryio-ios-sdk` at exactly 1.5.0, product `Joryio`, linked into `UnityFramework` | the package's iOS post-build step, then Xcode |
 
 #### Testing a beta on Android
 
-During a beta (`1.4.0-beta.N`), the Android dependency `io.joryio:joryio-android:<beta>` is not on Maven Central - a beta is published there only when it is promoted to a final release - so EDM4U cannot resolve it from Maven Central. Use the local Maven repository attached to the beta instead:
+During a beta (`1.5.0-beta.N`), the Android dependency `io.joryio:joryio-android:<beta>` is not on Maven Central - a beta is published there only when it is promoted to a final release - so EDM4U cannot resolve it from Maven Central. Use the local Maven repository attached to the beta instead:
 
 1. Download `joryio-android-<beta>-maven-repo.zip` from the matching pre-release of `joryio-android-sdk` on GitHub.
 2. Unzip it into a folder of its own (the zip has no top-level folder; its root holds `README.txt` and `io/`):
@@ -215,7 +215,7 @@ The callback runs on the main thread, exactly once.
 
 **Who registers the device.** On **iOS** the SDK registers by itself: it receives the APNs device token from Unity's app controller once permission is granted - nothing to wire in an app delegate. On **Android** it registers by itself only when **Firebase Cloud Messaging is in the game** (the Firebase Unity SDK's Messaging package and `google-services.json`): the native SDK compiles against `firebase-messaging` but does not bring it, so without Firebase there is no FCM token, nothing is registered, and push stays off while analytics and in-app messaging work normally.
 
-**Android activity.** The prompt is shown from your game's activity. Unity 6 builds use `GameActivity` by default; earlier versions (and Unity 6 projects that select it) use the classic `UnityPlayerActivity`. Both are supported by the native SDK 1.4.0 that this package resolves: the callback reports the player's answer after the system dialog closes. Below Android 13 there is no runtime prompt and the callback answers at once with whether notifications are enabled.
+**Android activity.** The prompt is shown from your game's activity. Unity 6 builds use `GameActivity` by default; earlier versions (and Unity 6 projects that select it) use the classic `UnityPlayerActivity`. Both are supported by the native SDK 1.5.0 that this package resolves: the callback reports the player's answer after the system dialog closes. Below Android 13 there is no runtime prompt and the callback answers at once with whether notifications are enabled.
 
 ### If the game already has a push stack
 
@@ -288,6 +288,14 @@ JoryioSDK.SubmitInAppForm(message.Id, new Dictionary<string, object> {
 });
 ```
 
+A game block (`[data-jry-game]`: spin the wheel, scratch card, pick a gift, mystery discount) in an HTML message your game renders itself is played with `PlayInAppGame`: the server draws the prize - your game only animates to it. Use one play id per displayed message (8-64 letters, digits, `-` or `_`), so a retry is the same play.
+
+```csharp
+JoryioSDK.PlayInAppGame(message.Id, "spin", playId, result => {
+    if (result.ok) ShowPrize(result.segment, result.win, result.code);   // segment: where the wheel stops
+});
+```
+
 The callback always runs once; a failure (including no network) is `ok = false`.
 
 ### Or let the native SDK draw them
@@ -299,7 +307,7 @@ The package resolves the UI-free native artifacts. For the native SDK to draw me
   ```xml
   <dependencies>
     <androidPackages>
-      <androidPackage spec="io.joryio:joryio-android-ui:1.4.0" />
+      <androidPackage spec="io.joryio:joryio-android-ui:1.5.0" />
     </androidPackages>
   </dependencies>
   ```

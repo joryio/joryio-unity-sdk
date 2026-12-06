@@ -27,6 +27,8 @@ namespace Joryio.Runtime.Platform
         [DllImport("__Internal")] private static extern void joryio_enable_placements_updates();
         [DllImport("__Internal")] private static extern void joryio_disable_placements_updates();
         [DllImport("__Internal")] private static extern void joryio_mark_placement(string placementKey, string itemId, string action, string elementId);
+        [DllImport("__Internal")] private static extern void joryio_play_placement_game(string placementKey, string itemId, string gameId, string playId, int requestId);
+        [DllImport("__Internal")] private static extern void joryio_set_placement_capabilities(string capabilitiesJson);
         [DllImport("__Internal")] private static extern void joryio_get_cards(string cursor, int requestId);
         [DllImport("__Internal")] private static extern int joryio_get_unread_card_count();
         [DllImport("__Internal")] private static extern void joryio_mark_card(string cardId, string action);
@@ -92,6 +94,7 @@ namespace Joryio.Runtime.Platform
         [DllImport("__Internal")] private static extern void joryio_reset_displayed_campaigns();
         [DllImport("__Internal")] private static extern void joryio_evaluate_in_app_campaigns();
         [DllImport("__Internal")] private static extern void joryio_submit_in_app_form(string campaignId, string valuesJson, int requestId);
+        [DllImport("__Internal")] private static extern void joryio_play_in_app_game(string campaignId, string gameId, string playId, int requestId);
         [DllImport("__Internal")] private static extern void joryio_ecommerce(string method, string payloadJson);
 
         /// <summary>
@@ -171,6 +174,8 @@ namespace Joryio.Runtime.Platform
         public void EnablePlacementsUpdates() => joryio_enable_placements_updates();
         public void DisablePlacementsUpdates() => joryio_disable_placements_updates();
         public void MarkPlacement(string placementKey, string itemId, string action, string elementId) => joryio_mark_placement(placementKey, itemId ?? string.Empty, action, elementId ?? string.Empty);
+        public void PlayPlacementGame(string placementKey, string itemId, string gameId, string playId, int requestId) => joryio_play_placement_game(placementKey, itemId ?? string.Empty, gameId, playId, requestId);
+        public void SetPlacementCapabilities(string capabilitiesJson) => joryio_set_placement_capabilities(capabilitiesJson ?? string.Empty);
         public void GetCards(string cursor, int requestId) => joryio_get_cards(cursor ?? string.Empty, requestId);
         public int GetUnreadCardCount() => joryio_get_unread_card_count();
         public void MarkCard(string cardId, string action) => joryio_mark_card(cardId ?? string.Empty, action ?? string.Empty);
@@ -181,6 +186,7 @@ namespace Joryio.Runtime.Platform
         public void DisableLinkHandler() => joryio_disable_link_handler();
         public void CompleteLink(string linkId, bool handled) => joryio_complete_link(linkId ?? string.Empty, handled);
         public void SubmitInAppForm(string campaignId, string valuesJson, int requestId) => joryio_submit_in_app_form(campaignId, valuesJson, requestId);
+        public void PlayInAppGame(string campaignId, string gameId, string playId, int requestId) => joryio_play_in_app_game(campaignId, gameId, playId, requestId);
         public void Ecommerce(string method, string payloadJson) => joryio_ecommerce(method, payloadJson);
     }
 }

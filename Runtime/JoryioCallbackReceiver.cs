@@ -168,7 +168,8 @@ namespace Joryio.Runtime
                     ToStyle(payload.style),
                     Blank(payload.html),
                     Blank(payload.css),
-                    payload.maxWidth > 0 ? (float?)payload.maxWidth : null);
+                    payload.maxWidth > 0 ? (float?)payload.maxWidth : null,
+                    payload.customCode);
             }
             catch (Exception e)
             {
@@ -286,6 +287,8 @@ namespace Joryio.Runtime
             // Absent reads as 0 under JsonUtility, which is never a real
             // width - so 0 means "none" and becomes null on the message.
             public float maxWidth;
+            // Present (true) only on a message the server marked as holding custom code.
+            public bool customCode;
         }
 
         // A CLASS with initialisers, not a struct. JsonUtility cannot express

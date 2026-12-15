@@ -45,7 +45,11 @@ namespace Joryio.Runtime
         public string ImageUrl { get; }
         /// <summary>Whether the author asked for a close affordance.</summary>
         public bool CloseButton { get; }
-        /// <summary>Whether tapping outside the message should dismiss it.</summary>
+        /// <summary>
+        /// "Tapping outside closes it": whether a tap on the dimmed backdrop
+        /// (modal, fullscreen) should dismiss the message. HTML and native
+        /// content alike; true unless the author switched it off.
+        /// </summary>
         public bool BackdropDismissible { get; }
         /// <summary>Never null; empty when the campaign has no buttons.</summary>
         public JoryioInAppButton[] Buttons { get; }
@@ -71,6 +75,15 @@ namespace Joryio.Runtime
         /// message.
         /// </summary>
         public float? MaxWidth { get; }
+        /// <summary>
+        /// HTML only: the server marked this message as holding custom code
+        /// (author scripts, on* handlers, javascript: links, frames outside
+        /// the embed list). Delivered only to a handler installed with
+        /// canRunScripts: true while AllowHtmlJsInAppMessages and
+        /// AllowCustomScriptsInAppMessages are on; your web view should let its
+        /// scripts run.
+        /// </summary>
+        public bool CustomCode { get; }
 
         public bool IsNative => Kind == "native";
         public bool IsHtml => Kind == "html";
@@ -92,7 +105,8 @@ namespace Joryio.Runtime
             JoryioInAppStyle style,
             string html,
             string css,
-            float? maxWidth)
+            float? maxWidth,
+            bool customCode = false)
         {
             Id = id;
             Name = name;
@@ -108,6 +122,7 @@ namespace Joryio.Runtime
             Html = html;
             Css = css;
             MaxWidth = maxWidth;
+            CustomCode = customCode;
         }
 
         /// <summary>

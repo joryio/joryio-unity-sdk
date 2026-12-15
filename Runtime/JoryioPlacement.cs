@@ -75,11 +75,35 @@ namespace Joryio.Runtime
         /// (<see cref="JoryioPlacement.IsControl"/>), JoryioPlacement.MarkDisplayed.
         /// Answers an empty dictionary before Initialize or in the Editor.
         /// </summary>
-        public static void GetPlacements(string[] placementKeys, Action<Dictionary<string, JoryioPlacement>> onResult)
+        /// <param name="canPlayGames">
+        /// Whether your game plays game blocks in HTML items through
+        /// <see cref="JoryioPlacementItem.PlayGame"/> (BACKLOG D586), reported as
+        /// "placements.game". The server serves an item with a game only to a
+        /// request that reports it, and only with AllowHtmlJsInAppMessages on (a
+        /// game item is HTML). Unity has no native placement view, so this is
+        /// the whole answer: false (the default) says the game cannot play one.
+        /// One answer for the whole game - pass the same value here and to
+        /// <see cref="OnPlacementsUpdated"/>.
+        /// </param>
+        /// <param name="canRunScripts">
+        /// Whether your game runs the scripts of an HTML item the server marked
+        /// as custom code (<see cref="JoryioPlacementItem.CustomCode"/>, BACKLOG
+        /// D590), reported as "placements.script" - only with
+        /// AllowHtmlJsInAppMessages AND AllowCustomScriptsInAppMessages on, as
+        /// on every SDK: canRunScripts alone never turns custom code on. The
+        /// server serves such an item only to a request that reports it, and
+        /// only while the workspace allows custom code. False (the default)
+        /// says it cannot. Same rule as canPlayGames: one answer for the whole
+        /// game.
+        /// </param>
+        public static void GetPlacements(string[] placementKeys, Action<Dictionary<string, JoryioPlacement>> onResult, bool canPlayGames = false, bool canRunScripts = false)
         {
             var settle = Once(onResult);
             var empty = new Dictionary<string, JoryioPlacement>();
+            _placementsCanPlayGames = canPlayGames;
+            _placementsCanRunScripts = canRunScripts;
             if (!Ready(nameof(GetPlacements))) { settle(empty); return; }
+            DeclarePlacementCapabilities();
             var keys = KeysJson(placementKeys);
             Ask(nameof(GetPlacements), id => Native.GetPlacements(keys, id), v => settle(JoryioPlacementJson.ParsePlacements(v)), () => settle(empty));
         }
@@ -100,9 +124,14 @@ namespace Joryio.Runtime
         /// and off with the last; a handler added before Initialize is kept and
         /// switched on by Initialize.
         /// </summary>
-        public static JoryioSubscription OnPlacementsUpdated(Action<Dictionary<string, JoryioPlacement>> handler)
+        /// <param name="canPlayGames">As for <see cref="GetPlacements"/>: whether the game plays game blocks through JoryioPlacementItem.PlayGame.</param>
+        /// <param name="canRunScripts">As for <see cref="GetPlacements"/>: whether the game runs the scripts of a custom-code item.</param>
+        public static JoryioSubscription OnPlacementsUpdated(Action<Dictionary<string, JoryioPlacement>> handler, bool canPlayGames = false, bool canRunScripts = false)
         {
             if (handler == null) return new JoryioSubscription(null);
+            _placementsCanPlayGames = canPlayGames;
+            _placementsCanRunScripts = canRunScripts;
+            if (_initialized) DeclarePlacementCapabilities();
             var first = !HasPlacementsHandlers;
             _placementsHandlers.Add(handler);
             if (first && _initialized) Call(nameof(OnPlacementsUpdated), () => Native.EnablePlacementsUpdates());
@@ -134,6 +163,60 @@ namespace Joryio.Runtime
                 try { handler(placements); }
                 catch (Exception e) { Debug.LogError($"[Joryio] OnPlacementsUpdated handler threw: {e}"); }
             }
+        }
+
+        // What the game's placement renderer can draw (BACKLOG D586, D590): the
+        // last canPlayGames / canRunScripts passed, and what was last told to
+        // the native SDK (null = nothing yet since Initialize).
+        private static bool _placementsCanPlayGames;
+        private static bool _placementsCanRunScripts;
+        private static string _placementsGamesDeclared;
+
+        /// <summary>The declared list: content.native, then "placements.game" and "placements.script" when the game says so.</summary>
+        internal static string PlacementCapabilitiesJson(bool games, bool scripts)
+        {
+            var json = "[\"content.native\"";
+            if (games) json += ",\"placements.game\"";
+            if (scripts) json += ",\"placements.script\"";
+            return json + "]";
+        }
+
+        /// <summary>The native SDK's setPlacementCapabilities, when the answer changed (or was never given since Initialize).</summary>
+        internal static void DeclarePlacementCapabilities(bool force = false)
+        {
+            var json = PlacementCapabilitiesJson(_placementsCanPlayGames, _placementsCanRunScripts);
+            if (!force && _placementsGamesDeclared == json) return;
+            _placementsGamesDeclared = json;
+            Call(nameof(DeclarePlacementCapabilities), () => Native.SetPlacementCapabilities(json));
+        }
+
+        /// <summary>
+        /// A game block's play in a placement item (BACKLOG D586): the native
+        /// item's delivery token. The callback runs on the main thread, exactly
+        /// once, and never sees an exception: a failure is ok = false.
+        /// </summary>
+        internal static void PlayPlacementGame(string placementKey, string itemId, string gameId, string playId, Action<InAppGamePlayResponse> onResult)
+        {
+            var settle = Once(onResult);
+            var failed = new InAppGamePlayResponse { ok = false, reason = "unavailable" };
+            if (!Ready(nameof(PlayPlacementGame), placementKey, gameId, playId)) { settle(failed); return; }
+            Call(nameof(PlayPlacementGame), () =>
+            {
+                var requestId = JoryioCallbackReceiver.Register(json =>
+                {
+                    InAppGamePlayResponse r;
+                    try { r = JsonUtility.FromJson<InAppGamePlayResponse>(json); }
+                    catch (Exception) { r = null; }
+                    settle(r ?? failed);
+                });
+                try { Native.PlayPlacementGame(placementKey, itemId ?? string.Empty, gameId, playId, requestId); }
+                catch (Exception e)
+                {
+                    JoryioCallbackReceiver.Forget(requestId);
+                    Debug.LogError($"[Joryio] {nameof(PlayPlacementGame)} failed: {e.Message}");
+                    settle(failed);
+                }
+            }, onDropped: () => settle(failed));
         }
 
         internal static void MarkPlacement(string placementKey, string itemId, string action, string elementId)
@@ -199,14 +282,41 @@ namespace Joryio.Runtime
         public JoryioPlacementButton[] Buttons { get; }
         /// <summary>Products picked for the player by a recommendation model; empty when the item has none. Draw them as cards.</summary>
         public JoryioPlacementProduct[] Products { get; }
+        /// <summary>An html item's document body and its CSS (BACKLOG D586), for a game that draws HTML itself (a web view); null otherwise.</summary>
+        public string Html { get; }
+        public string Css { get; }
+        /// <summary>
+        /// The server marked this html item as custom code (BACKLOG D590): its
+        /// scripts are meant to run. Served only when the game declared
+        /// canRunScripts ("placements.script") with
+        /// AllowCustomScriptsInAppMessages on; run them in a web view that
+        /// cannot reach the game's own data.
+        /// </summary>
+        public bool CustomCode { get; }
 
         internal JoryioPlacementItem(string placementKey, string id, string variantId, string kind, Dictionary<string, object> data,
-            string title, string body, string imageUrl, JoryioPlacementButton[] buttons, JoryioPlacementProduct[] products = null)
+            string title, string body, string imageUrl, JoryioPlacementButton[] buttons, JoryioPlacementProduct[] products = null,
+            string html = null, string css = null, bool customCode = false)
         {
             PlacementKey = placementKey; Id = id; VariantId = variantId; Kind = kind; Data = data;
             Title = title; Body = body; ImageUrl = imageUrl; Buttons = buttons;
             Products = products ?? new JoryioPlacementProduct[0];
+            Html = html; Css = css; CustomCode = customCode;
         }
+
+        /// <summary>
+        /// Play a game block (<c>[data-jry-game]</c>) in this HTML item when the
+        /// game draws it itself (BACKLOG D586). The SERVER draws the prize: the
+        /// native SDK posts the delivery token it was served with the item.
+        /// <paramref name="playId"/> is your id for this play (8-64 of letters,
+        /// digits, - or _, one per drawn item): a retry with the same one
+        /// answers the same prize. The callback runs on the main thread,
+        /// exactly once; a failure is ok = false with a reason. Pass
+        /// canPlayGames: true to GetPlacements / OnPlacementsUpdated, or no
+        /// game item is served.
+        /// </summary>
+        public void PlayGame(string gameId, string playId, Action<InAppGamePlayResponse> onResult) =>
+            JoryioSDK.PlayPlacementGame(PlacementKey, Id, gameId, playId, onResult);
 
         /// <summary>A viewable impression (the game drew it). The native SDK counts it once per delivery.</summary>
         public void MarkDisplayed() => JoryioSDK.MarkPlacement(PlacementKey, Id, "displayed", null);
@@ -280,7 +390,10 @@ namespace Joryio.Runtime
                             content == null ? null : Str(content, "body"),
                             content == null ? null : Str(content, "imageUrl"),
                             buttons.ToArray(),
-                            products.ToArray()));
+                            products.ToArray(),
+                            content == null ? null : Str(content, "html"),
+                            content == null ? null : Str(content, "css"),
+                            content != null && Str(content, "kind") == "html" && content.TryGetValue("customCode", out var cc) && cc is bool ccb && ccb));
                     }
                 }
                 result[entry.Key] = new JoryioPlacement(

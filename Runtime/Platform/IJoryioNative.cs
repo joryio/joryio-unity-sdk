@@ -105,6 +105,9 @@ namespace Joryio.Runtime.Platform
         /// <summary>Answers through the request id with a JSON InAppFormSubmitResponse.</summary>
         void SubmitInAppForm(string campaignId, string valuesJson, int requestId);
 
+        /// <summary>A game block's play (BACKLOG D586). Answers through the request id with a JSON InAppGamePlayResponse.</summary>
+        void PlayInAppGame(string campaignId, string gameId, string playId, int requestId);
+
         // Feature flags (BACKLOG D446). Every getter carries the game's
         // default to the native getter, which answers value-or-default and
         // logs the exposure. Values of any type cross as JSON text.
@@ -134,6 +137,10 @@ namespace Joryio.Runtime.Platform
         void DisablePlacementsUpdates();
         /// <summary>action: displayed | clicked | dismissed (an item) or control (the holdout spot).</summary>
         void MarkPlacement(string placementKey, string itemId, string action, string elementId);
+        /// <summary>A game block in a placement item (BACKLOG D586): the item's delivery token. Answers through the request id with a JSON InAppGamePlayResponse.</summary>
+        void PlayPlacementGame(string placementKey, string itemId, string gameId, string playId, int requestId);
+        /// <summary>What the game's placement renderer can draw (BACKLOG D586): a JSON array, the native setPlacementCapabilities.</summary>
+        void SetPlacementCapabilities(string capabilitiesJson);
 
         // Content cards (D444 Phase 3). The native SDK fetches, caches and reports.
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.5.0 - 2026-12-06
+
+Uses the iOS and Android SDKs 1.5.0.
+
+### Added
+
+- **Countdown blocks** in in-app messages and placement items that the native UI draws (`joryio-android-ui`, `JORYIO_IOS_UI`, with `AllowHtmlJsInAppMessages`). For a countdown that starts on first view, the native SDK keeps the first-seen time in the app's own storage (at most 200 blocks). A message your own handler renders shows the block only if your renderer runs its script; otherwise the message shows without it. Older SDK versions show the message without the block.
+- **Game blocks** in in-app messages, journey in-app steps and placement items. Messages the native UI draws play them on their own. For your own renderer: `JoryioSDK.PlayInAppGame(campaignId, gameId, playId, onResult)` - the callback gets the server's draw (`InAppGamePlayResponse`: ok, prizeId, segment, win, code) on the main thread, exactly once (in the Editor the stub answers ok = false) - and `SetInAppMessageHandler(handler, canRenderHtml, canPlayGames)` with `canPlayGames: true` so the server serves you messages with games. Placements: `GetPlacements(keys, onResult, canPlayGames)` and `OnPlacementsUpdated(handler, canPlayGames)` (default false), `JoryioPlacementItem.PlayGame(gameId, playId, onResult)`, and an HTML item now exposes its `Html` and `Css`.
+- **Embeds and custom code**: new `JoryioConfig.AllowCustomScriptsInAppMessages` (default false, needs `AllowHtmlJsInAppMessages`); the native SDKs then run the scripts of a message saved with custom code. `SetInAppMessageHandler(handler, canRenderHtml, canPlayGames, canPlayEmbeds, canRunScripts)` declares what your own renderer handles; `GetPlacements` and `OnPlacementsUpdated` take `canRunScripts` (default false). `JoryioInAppMessage.CustomCode` and `JoryioPlacementItem.CustomCode` tell you which carry custom code.
+
+### Changed
+
+- The cart and order events the native SDKs build send their lines in one shape, the same from every Joryio sender - `items` (each line `product_id`, `name`, `price`, `quantity`, ...), `product_ids`, `itemCount` (was `item_count`) and `items_truncated` past 50 lines - and `purchase()` sends `coupon_codes` / `coupon_count` instead of `coupon`. Nothing to change in the app; the API is unchanged.
+
+### Fixed
+
+- `JoryioInAppMessage.BackdropDismissible` ("Tapping outside closes it") is now set for HTML messages too; it read `false` for every HTML message before. Close the message on a tap on your dimmed backdrop when it is true, and call `MarkDismissed()`.
+
+### Fixed (from the native SDKs)
+
+- Android: `Identify()` of a different user re-registers the push token under them, so the previous user's pushes stop arriving on the device; attribute calls from the bridge's thread can no longer break the in-app sync.
+- iOS: when the native UI draws an HTML in-app message, a video in it plays inside the message on iPhone instead of jumping to full screen; sound still needs a tap.
+- Android: a tap on the dimmed backdrop closes a modal or fullscreen message the native UI draws, as on iOS. On both platforms "Tapping outside closes it" now applies to HTML (Drag & drop / HTML) messages too.
+- In-app event triggers honour their property conditions (for example `cart_value` at least 150). Before, they were ignored, so a conditioned message showed on every occurrence of the event.
+
 ## 1.4.0 - 2026-11-18
 
 Fixed (1.4.0-beta.16), inherited from the native SDKs (iOS and Android 1.4.0-beta.16): an event tracked just before `OptOut()` is handled the same way every time - dropped, unless a request carrying it had already started when `OptOut()` was called. The bridge passes `Track` and `OptOut` to native in call order and drops what it holds before `Initialize`, so nothing changes in the bridge. No wire changes.

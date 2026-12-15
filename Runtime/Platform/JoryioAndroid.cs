@@ -97,6 +97,9 @@ namespace Joryio.Runtime.Platform
         public void DisablePlacementsUpdates() => Bridge.CallStatic("disablePlacementsUpdates");
         public void MarkPlacement(string placementKey, string itemId, string action, string elementId) =>
             Bridge.CallStatic("markPlacement", placementKey, itemId ?? string.Empty, action, elementId ?? string.Empty);
+        public void PlayPlacementGame(string placementKey, string itemId, string gameId, string playId, int requestId) =>
+            Bridge.CallStatic("playPlacementGame", placementKey, itemId ?? string.Empty, gameId, playId, requestId);
+        public void SetPlacementCapabilities(string capabilitiesJson) => Bridge.CallStatic("setPlacementCapabilities", capabilitiesJson ?? string.Empty);
 
         public void GetCards(string cursor, int requestId) => Bridge.CallStatic("getCards", cursor ?? string.Empty, requestId);
         public int GetUnreadCardCount() => Bridge.CallStatic<int>("getUnreadCardCount");
@@ -111,6 +114,9 @@ namespace Joryio.Runtime.Platform
 
         public void SubmitInAppForm(string campaignId, string valuesJson, int requestId) =>
             Bridge.CallStatic("submitInAppForm", campaignId, valuesJson, requestId);
+
+        public void PlayInAppGame(string campaignId, string gameId, string playId, int requestId) =>
+            Bridge.CallStatic("playInAppGame", campaignId, gameId, playId, requestId);
 
         public void Ecommerce(string method, string payloadJson) =>
             Bridge.CallStatic("ecommerce", method, payloadJson);

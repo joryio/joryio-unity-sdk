@@ -335,6 +335,9 @@ public func joryio_enable_in_app_callback(_ capabilitiesJson: UnsafePointer<CCha
             // The resolved width cap (modal / slideup only); the game draws
             // the message, so it needs the number.
             if let maxWidth = campaign.maxWidth { payload["maxWidth"] = maxWidth }
+            // "Tapping outside closes it" - the same field as native. Absent,
+            // JsonUtility would read false.
+            payload["backdropDismissible"] = campaign.backdropDismissible
         case let .native(native):
             payload["kind"] = "native"
             if let title = native.title { payload["title"] = title }

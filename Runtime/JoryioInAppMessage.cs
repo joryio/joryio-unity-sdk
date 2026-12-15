@@ -45,7 +45,11 @@ namespace Joryio.Runtime
         public string ImageUrl { get; }
         /// <summary>Whether the author asked for a close affordance.</summary>
         public bool CloseButton { get; }
-        /// <summary>Whether tapping outside the message should dismiss it.</summary>
+        /// <summary>
+        /// "Tapping outside closes it": whether a tap on the dimmed backdrop
+        /// (modal, fullscreen) should dismiss the message. HTML and native
+        /// content alike; true unless the author switched it off.
+        /// </summary>
         public bool BackdropDismissible { get; }
         /// <summary>Never null; empty when the campaign has no buttons.</summary>
         public JoryioInAppButton[] Buttons { get; }

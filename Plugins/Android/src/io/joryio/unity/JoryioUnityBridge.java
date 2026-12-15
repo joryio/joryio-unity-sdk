@@ -241,6 +241,9 @@ public final class JoryioUnityBridge {
                     // draws the message, so it needs the number.
                     Integer maxWidth = campaign.getMaxWidth();
                     if (maxWidth != null) payload.put("maxWidth", maxWidth.intValue());
+                    // "Tapping outside closes it" - the same field as native.
+                    // Absent, JsonUtility would read false.
+                    payload.put("backdropDismissible", html.getBackdropDismissible());
                 } else if (content instanceof InAppContent.Native) {
                     InAppContent.Native n = (InAppContent.Native) content;
                     payload.put("kind", "native");
